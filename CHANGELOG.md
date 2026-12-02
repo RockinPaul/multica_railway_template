@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-02 — Multica v0.14.0
+
+- `backend` and `frontend` run `ghcr.io/multica-ai/multica-backend:v0.14.0` and `multica-web:v0.14.0` (were v0.10.0), across four minor releases (v0.11.0 to v0.14.0).
+- **102 forward-only migrations**, `661_chat_task_supplement` to `762_issue_blocker_stage_covers_manual`, run on the backend's first start. None drops a table or column.
+- **Auth hardening (v0.14.0):** sign-in codes are stored as an HMAC digest bound to the email (keyed from `JWT_SECRET` unless `MULTICA_VERIFICATION_CODE_SECRET` is set), with 5 attempts per code and a 15-minute lockout after 10 failures in a row; CLI login callbacks are limited to loopback (`ALLOW_PRIVATE_CLI_CALLBACK` opts into private addresses); Google OAuth `state` is single use; an agent run acts with the lowest role among the people behind it, and runs a removed member started stop. `APP_ENV` other than `development`, `dev`, `local` or `test` now counts as production; the template sets `production`.
+- **Guests:** a workspace role limited to shared projects. Upstream warns that once a workspace has a guest, rolling back is only safe to a release that understands guests, and never by running down migrations.
+- New optional variables, none set by the template and none needed: `ACCESS_ALLOWED_EMAILS` (only these accounts may use the instance), `MULTICA_DATA_KEY_KMS_KEY_ID` (encrypts agent env, arguments and MCP configs at rest with AWS KMS; unset keeps them in plaintext and logs a warning), `AUTH_TOKEN_TTL`, `MULTICA_VERIFICATION_CODE_SECRET`, and `RATE_LIMIT_TRUSTED_PROXIES` (only used with `REDIS_URL`).
+- Live co-editing of Docs and issue descriptions needs upstream's new optional `collab` service plus `COLLAB_SECRET`. This template does not deploy it; leave `COLLAB_SECRET` unset, and Docs save through the API as before. Setting the secret without the service makes every doc wait 8 seconds before it falls back.
+- `DO_NOT_TRACK=true` stays baked into `Dockerfile`.
+
+### Upgrading an existing deployment
+
+1. **Back up `pgvector`.** The migrations are forward-only; a rollback means restoring the backup, not redeploying the old image.
+2. Apply the update from Railway's banner. Both services redeploy; nothing compiles. `/readyz` passes once the migrations have run, and until then the previous deployment keeps serving.
+3. Existing sessions and personal access tokens stay valid (`JWT_SECRET` does not change). Codes are now stored as digests, so a sign-in code requested just before the upgrade may not verify afterwards; request a new one.
+4. Upgrade the Multica CLI on machines running the daemon. If a daemon signs in through a CLI callback on a private (non-loopback) address, set `ALLOW_PRIVATE_CLI_CALLBACK=true` on `backend`.
+
+## 2026-11-16 — Multica v0.10.0
+
+- `backend` and `frontend` run v0.10.0 (were v0.7.2); this entry was added on 2026-12-02, the update itself shipped without one.
+- Forward-only migrations up to `660`. Legacy anonymous local-file entry points are disabled; attachments are served through authenticated routes. Optional GitHub App setup now also needs `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`, with the callback at `https://YOUR-BACKEND-DOMAIN/api/github/setup`.
+
 ## 2026-11-02 — Multica v0.7.2
 
 - `backend` and `frontend` run `ghcr.io/multica-ai/multica-backend:v0.7.2` and `multica-web:v0.7.2` (were v0.6.3).
