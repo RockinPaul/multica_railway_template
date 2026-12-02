@@ -17,6 +17,8 @@
 3. Existing sessions and personal access tokens stay valid (`JWT_SECRET` does not change). Codes are now stored as digests, so a sign-in code requested just before the upgrade may not verify afterwards; request a new one.
 4. Upgrade the Multica CLI on machines running the daemon. If a daemon signs in through a CLI callback on a private (non-loopback) address, set `ALLOW_PRIVATE_CLI_CALLBACK=true` on `backend`.
 
+Rehearsed on Railway on 2026-12-02: a one-click deploy of the v0.10.0 template (migrations at `660_inbox_item_snoozed_at`), a user signed in with a code from the backend log, a workspace and an issue created; then both services moved to this release on the same volumes. Both healthchecks passed, the backend migrated to `762` and `/readyz` reported `db` and `migrations` ok. The pre-upgrade session token still worked (a bad one got 401), the old issue was listed and a new one created, a fresh sign-in code verified, and the frontend served `/` and proxied `/api/me`.
+
 ## 2026-11-16 — Multica v0.10.0
 
 - `backend` and `frontend` run v0.10.0 (were v0.7.2); this entry was added on 2026-12-02, the update itself shipped without one.
