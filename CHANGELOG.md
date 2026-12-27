@@ -8,8 +8,9 @@
 - **Two-step verification and passkeys (v0.17.3)** stay off until `FF_TWO_FACTOR_AUTH=true` is set on `backend`. Authenticator apps also need `MULTICA_TWO_FACTOR_SECRET_KEY`, a base64-encoded 32-byte key (`openssl rand -base64 32`) that must stay the same for the life of the deployment. Passkeys are bound to the frontend host; set `MULTICA_PASSKEY_RP_ID` before anyone adds one if they should cover a parent domain, because changing it later makes every existing passkey unusable.
 - **One backend replica.** From v0.17.2 the backend refuses to start when `MULTICA_BACKEND_REPLICAS` is above 1 and `REDIS_URL` is missing or unusable. The template sets neither and runs one replica, so nothing changes. If you scale `backend` out, give every replica the same `REDIS_URL`: without a shared Redis, live updates only reach the people connected to the replica that made the change.
 - **API:** `GET /api/issues?open_only=true` now answers 400 (v0.17.3). Use `status_categories=unstarted,started` and page with `limit` and `offset`.
-- **MCP (v0.15.0):** the backend serves an MCP gateway with OAuth 2.1 sign-in and scoped personal access tokens.
+- **MCP (v0.15.0):** the backend serves an MCP gateway with OAuth 2.1 sign-in and scoped personal access tokens. `frontend` proxies `/mcp`, `/oauth/*` and the OAuth discovery documents under `/.well-known/`, which advertise the frontend domain, so an MCP client connects to `https://YOUR-FRONTEND-DOMAIN/mcp`.
 - New optional variables, none set by the template and none needed: `FF_TWO_FACTOR_AUTH`, `MULTICA_TWO_FACTOR_SECRET_KEY`, `MULTICA_PASSKEY_RP_ID`, `MULTICA_AUTOPILOT_SCHEDULE_JITTER`, `MULTICA_TASK_MESSAGE_SLOW_FLUSH_INTERVAL`, and the hourly API limits `RATE_LIMIT_API_PAT_PER_HOUR`, `RATE_LIMIT_API_SESSION_PER_HOUR`, `RATE_LIMIT_API_TASK_PER_HOUR` and `RATE_LIMIT_API_UNAUTHENTICATED_PER_HOUR` (only used with `REDIS_URL`).
+- **Sign-in limit, unchanged but worth knowing:** the backend allows 5 sign-in code requests and 20 code checks per minute for each address that connects to it, and every browser reaches it through `frontend`, so all users share those limits. Raise them with `RATE_LIMIT_AUTH` and `RATE_LIMIT_AUTH_VERIFY` on `backend` if a team signs in at the same time.
 - `DO_NOT_TRACK=true` stays baked into `Dockerfile`.
 
 ### Upgrading an existing deployment
@@ -18,6 +19,12 @@
 2. Apply the update from Railway's banner. Both services redeploy; nothing compiles. `/readyz` passes once the migrations have run, and until then the previous deployment keeps serving.
 3. Existing sessions and personal access tokens stay valid (`JWT_SECRET` does not change).
 4. Upgrade the Multica CLI on machines running the daemon.
+
+Rehearsed on Railway on 2026-12-27 on two one-click deploys of the v0.14.0 template.
+
+- **In place:** a user signed in with a code from the backend log, and a workspace and an issue were created on v0.14.0; then both services moved to this release on the same volumes. Both healthchecks passed, the backend migrated to `1054` in under 20 seconds and `/readyz` reported `db` and `migrations` ok. The pre-upgrade session token still worked (a bad one got 401), the old issue was listed and a new one created, a fresh sign-in code verified, `open_only=true` answered 400, and the frontend served `/` and proxied `/api/me`, `/mcp` (401 without a token) and the OAuth discovery documents.
+- **Fresh install:** both services were switched to this release before their first boot, so the backend applied every migration on an empty database. Sign-in, a new workspace and a new issue worked, and the issue arrived as an `issue:created` event on a WebSocket opened through the frontend domain.
+- With seven sign-in code requests in a row for seven addresses through the frontend, the sixth and seventh got 429.
 
 ## 2026-12-02 — Multica v0.14.0
 

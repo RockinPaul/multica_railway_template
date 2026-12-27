@@ -38,7 +38,7 @@ The daemon connects to the `backend` public domain, not the frontend. That is wh
 
 ## Realtime and the two domains
 
-The browser talks only to `frontend`. The web image proxies `/api`, `/auth`, `/uploads`, `/v1`, `/health`, and the `/ws` WebSocket upgrade to the backend over Railway's private network, so live updates (boards, agent activity) work on the default `*.up.railway.app` domains. Verified on v0.4.41 and again on v0.6.2: an issue created through the API arrives as an event on a WebSocket opened through the frontend domain.
+The browser talks only to `frontend`. The web image proxies `/api`, `/auth`, `/uploads`, `/v1`, `/health`, and the `/ws` WebSocket upgrade to the backend over Railway's private network, so live updates (boards, agent activity) work on the default `*.up.railway.app` domains. Verified on v0.4.41, v0.6.2 and v0.17.4: an issue created through the API arrives as an event on a WebSocket opened through the frontend domain.
 
 Two optional variables ship empty for setups where the browser should reach the backend host directly instead, for example the frontend and backend on subdomains of one domain you own (`app.example.com`, `api.example.com`):
 
