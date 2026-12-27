@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-27 — Multica v0.17.4
+
+- `backend` and `frontend` run `ghcr.io/multica-ai/multica-backend:v0.17.4` and `multica-web:v0.17.4` (were v0.14.0), across twelve releases (v0.14.1 to v0.17.4).
+- **270 forward-only migrations**, `763_workspace_object_purge` to `1054_project_member_chat_workspace_idx`, run on the backend's first start. None drops a table or column.
+- **Security fixes since v0.14.0:** a workspace-bound personal access token stays inside its workspace on routes that resolve the workspace themselves (v0.15.0); plugin bridge paths that the URL parser would normalise are refused (v0.14.1); MCP OAuth redirect URIs with userinfo, an empty fragment or a non-public IP address are rejected (v0.17.1); a remote sign-in link stops working once its login has succeeded (v0.16.0); agent output and comment scanning mask Hugging Face, npm, xAI, DigitalOcean and Shopify tokens. The backend image moves from Alpine 3.21, which is end of life, to 3.24.
+- **Two-step verification and passkeys (v0.17.3)** stay off until `FF_TWO_FACTOR_AUTH=true` is set on `backend`. Authenticator apps also need `MULTICA_TWO_FACTOR_SECRET_KEY`, a base64-encoded 32-byte key (`openssl rand -base64 32`) that must stay the same for the life of the deployment. Passkeys are bound to the frontend host; set `MULTICA_PASSKEY_RP_ID` before anyone adds one if they should cover a parent domain, because changing it later makes every existing passkey unusable.
+- **One backend replica.** From v0.17.2 the backend refuses to start when `MULTICA_BACKEND_REPLICAS` is above 1 and `REDIS_URL` is missing or unusable. The template sets neither and runs one replica, so nothing changes. If you scale `backend` out, give every replica the same `REDIS_URL`: without a shared Redis, live updates only reach the people connected to the replica that made the change.
+- **API:** `GET /api/issues?open_only=true` now answers 400 (v0.17.3). Use `status_categories=unstarted,started` and page with `limit` and `offset`.
+- **MCP (v0.15.0):** the backend serves an MCP gateway with OAuth 2.1 sign-in and scoped personal access tokens.
+- New optional variables, none set by the template and none needed: `FF_TWO_FACTOR_AUTH`, `MULTICA_TWO_FACTOR_SECRET_KEY`, `MULTICA_PASSKEY_RP_ID`, `MULTICA_AUTOPILOT_SCHEDULE_JITTER`, `MULTICA_TASK_MESSAGE_SLOW_FLUSH_INTERVAL`, and the hourly API limits `RATE_LIMIT_API_PAT_PER_HOUR`, `RATE_LIMIT_API_SESSION_PER_HOUR`, `RATE_LIMIT_API_TASK_PER_HOUR` and `RATE_LIMIT_API_UNAUTHENTICATED_PER_HOUR` (only used with `REDIS_URL`).
+- `DO_NOT_TRACK=true` stays baked into `Dockerfile`.
+
+### Upgrading an existing deployment
+
+1. **Back up `pgvector`.** The migrations are forward-only; a rollback means restoring the backup, not redeploying the old image.
+2. Apply the update from Railway's banner. Both services redeploy; nothing compiles. `/readyz` passes once the migrations have run, and until then the previous deployment keeps serving.
+3. Existing sessions and personal access tokens stay valid (`JWT_SECRET` does not change).
+4. Upgrade the Multica CLI on machines running the daemon.
+
 ## 2026-12-02 — Multica v0.14.0
 
 - `backend` and `frontend` run `ghcr.io/multica-ai/multica-backend:v0.14.0` and `multica-web:v0.14.0` (were v0.10.0), across four minor releases (v0.11.0 to v0.14.0).
